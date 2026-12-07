@@ -1,0 +1,32 @@
+{
+  "revision": "pendiente",
+  "fuentes": [
+    {"nombre":"Franklin Electric · Manual AIM","url":"https://www.franklinwater.com/resources/franklin-aim/"},
+    {"nombre":"Grundfos · Altura total y punto de operación","url":"https://api.grundfos.com/literature/Grundfosliterature-5439530.pdf#page=60"}
+  ],
+  "sistemas": {
+    "bala":{"nombre":"Bomba sumergible tipo bala","pozo":true,"bomba":"bala"},
+    "hincado":{"nombre":"Pozo hincado","pozo":true,"bomba":"superficie"},
+    "perforado":{"nombre":"Pozo perforado","pozo":true,"bomba":"bala"},
+    "vivienda":{"nombre":"Abastecimiento para tinaco o vivienda","pozo":false,"bomba":"superficie"}
+  },
+  "piezas": {
+    "captacion":{"nombre":"Captación con colador","filtro":"^pichancha","puertos":true,"funcion":"Retiene partículas grandes y mantiene el cebado si incorpora retención.","lugar":"En el extremo de la línea de succión, según el diseño.","error":"Dar por hecho que una pichancha sirve para cualquier diámetro o tipo de conexión."},
+    "bomba":{"nombre":"Bomba","funcion":"Da al agua energía para alcanzar el caudal y la altura requeridos.","lugar":"Sumergida en el pozo o en superficie, según el tipo.","error":"Elegir por potencia o por caudal máximo sin revisar la curva del modelo."},
+    "adaptador":{"nombre":"Adaptador de descarga","filtro":"^(conector|adaptador).*(hidraul|rosca|cement)","puertos":true,"funcion":"Une dos interfaces cuando difieren la rosca, la unión o el diámetro.","lugar":"En la transición entre la descarga y la tubería.","error":"Confundir diámetro nominal con compatibilidad de rosca. Romper la continuidad de la línea por dejar una unión sin resolver."},
+    "retencion":{"nombre":"Válvula de retención","filtro":"^valvula.*(check|retencion|no retorno)","puertos":true,"funcion":"Limita el retorno del agua al detenerse la bomba.","lugar":"En la descarga, según la válvula integrada y el manual del modelo.","error":"Ignorar la flecha de flujo o añadir válvulas sin revisar el diseño."},
+    "tubo":{"nombre":"Tubería de descarga","filtro":"^tubo.*(pvc.*hidr|hidr.*pvc)","puertos":true,"funcion":"Transporta el agua. Su material, diámetro interior y recorrido afectan las pérdidas.","lugar":"Entre la descarga de la bomba y el destino.","error":"Confundir tramo horizontal con longitud total o ignorar la presión de trabajo."},
+    "corte":{"nombre":"Válvula de cierre","filtro":"^valvula.*(esfera|bola|compuerta)","puertos":true,"funcion":"Aísla un tramo para servicio cuando el diseño contempla esa maniobra.","lugar":"En un punto accesible de la descarga.","error":"Operar con la descarga cerrada fuera de lo permitido por el fabricante."},
+    "cable":{"nombre":"Cable apto para inmersión","filtro":"^cable.*(sumerg|para pozo)","funcion":"Alimenta la bomba sumergible con cable apto para el ambiente y la carga.","lugar":"Del equipo de control al motor.","error":"Usar un cable genérico por tener el mismo número de conductores."},
+    "control":{"nombre":"Control y protección eléctrica","filtro":"^guardamotor|^protector.*bomba","funcion":"Protege el motor y coordina el arranque con el sistema de control.","lugar":"En superficie, en un lugar conforme al manual y al proyecto eléctrico.","error":"Seleccionar por voltaje solamente y pasar por alto fases y corriente nominal."},
+    "nivel":{"nombre":"Control de nivel del tinaco","filtro":"^flotador.*(elect|tinaco)","funcion":"Detecta el nivel y permite automatizar el llenado si el control es compatible.","lugar":"En el depósito de destino.","error":"Conectar directamente una carga superior a la que admite el dispositivo."},
+    "destino":{"nombre":"Tinaco","filtro":"^tinaco","funcion":"Almacena agua y desacopla el llenado del consumo instantáneo.","lugar":"Al final de la línea de descarga cuando el proyecto usa depósito.","error":"Omitir las condiciones del soporte, rebose y demanda del inmueble."}
+  },
+  "curvas": {},
+  "evaluacion": [
+    {"pregunta":"¿Qué nivel del pozo se usa para estimar la elevación mientras opera la bomba?","opciones":["El nivel dinámico medido al bombear","La profundidad total del pozo","El nivel estático sin bombear"],"correcta":0,"explicacion":"La profundidad total ayuda a entender el pozo. Para calcular elevación se requiere el nivel dinámico bajo las condiciones de bombeo."},
+    {"pregunta":"Una tubería y una válvula dicen 1 pulgada. ¿Qué falta confirmar?","opciones":["Nada, si el diámetro coincide","Rosca o unión, material y presión de trabajo","Solo el color"],"correcta":1,"explicacion":"El diámetro nominal no prueba por sí solo que las piezas conecten o resistan las condiciones de servicio."},
+    {"pregunta":"La ficha indica 30 L/min máximos. ¿Sirve para dar 30 L/min a la altura del proyecto?","opciones":["Sí, si tiene el voltaje correcto","Sí, si es de tipo bala","La curva del modelo debe mostrar ese caudal a la altura requerida"],"correcta":2,"explicacion":"El caudal máximo y la altura máxima no representan el mismo punto de operación."},
+    {"pregunta":"¿Qué se revisa antes de sustituir un motor por otro del mismo voltaje?","opciones":["Fases, corriente, control y compatibilidad con el conjunto","Únicamente el diámetro de la tubería","Únicamente la marca"],"correcta":0,"explicacion":"El voltaje es solo una de las condiciones eléctricas y mecánicas del conjunto."}
+  ]
+}
