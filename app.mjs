@@ -1,5 +1,5 @@
 import {cargarCatalogo,candidatos,ficha,foto,normal,SUCURSALES} from './catalogo.mjs';
-import {plan,validar,diametro,electricos} from './motor.mjs';
+import {plan,validar,diametro,electricos,calculo,curvaEn} from './motor.mjs';
 import {dibujar} from './diagrama.mjs';
 import {partida,mensaje,enlace} from './cotizacion.mjs';
 
@@ -37,7 +37,7 @@ for (const [id,label,opts,hint] of fields) {
   }
   field.append(input);
   if(hint && !opts) field.append(el('small',hint));
-  $('#questions').append(field);
+  $( ['tipo','caudal','perdidas','presion'].includes(id) ? '#advanced-questions' : '#questions').append(field);
 }
 for(const [nombre,numero] of SUCURSALES) $('#sucursal').append(new Option(nombre,numero));
 
@@ -56,38 +56,62 @@ function cambiar(id) {
 }
 const pasos = pl => ['sistema','bomba',...pl.ids.filter(id=>id!=='bomba'),'resumen'];
 function current(){return plan(reglas,data);}
+function evaluarOpcion(p,id,pl) {
+  const medida=diametro(p,id);
+  const {voltajes,fases}=id==='bomba'?electricos(p):{voltajes:[],fases:[]};
+  const coincidencias=[], diferencias=[];
+  function comparar(solicitado, disponibles, etiqueta) {
+    if (!solicitado || !disponibles.length) return;
+    (disponibles.includes(solicitado)?coincidencias:diferencias).push(etiqueta);
+  }
+  comparar(data.voltaje,voltajes,'voltaje');
+  comparar(data.fase,fases.length===1?fases:[],'fases');
+  comparar(data.diametro,medida?[String(medida)]:[],'diámetro');
+  if(id==='bomba'){
+    const {caudal,adt}=calculo(data,pl.config.pozo);
+    const altura=caudal>0 ? curvaEn(reglas.curvas[p.codigo],caudal) : null;
+    if(altura!==null && adt!==null) (altura>=adt?coincidencias:diferencias).push('caudal y altura');
+  }
+  return {p,coincidencias,diferencias};
+}
 function opciones(id,pl) {
-  return candidatos(catalogo,reglas,id,pl.bomba).sort((p,q)=>relevancia(p,id)-relevancia(q,id));
+  return candidatos(catalogo,reglas,id,pl.bomba)
+    .map(p=>evaluarOpcion(p,id,pl))
+    .sort((a,b)=>a.diferencias.length-b.diferencias.length||b.coincidencias.length-a.coincidencias.length);
 }
-function relevancia(p,id) {
-  const d=diametro(p,id);
-  const {voltajes,fases}=id==='bomba'?electricos(p):{voltajes:[],fases:[]};
-  return Number(!!data.diametro && d!==Number(data.diametro))
-    + 2*Number(!!data.voltaje && !voltajes.includes(data.voltaje) && id==='bomba')
-    + 4*Number(!!data.voltaje && voltajes.length>0 && !voltajes.includes(data.voltaje))
-    + 4*Number(!!data.fase && fases.length===1 && !fases.includes(data.fase));
-}
-function etiqueta(p,id) {
-  const d=diametro(p,id);
-  const {voltajes,fases}=id==='bomba'?electricos(p):{voltajes:[],fases:[]};
-  const diferencia = (d && data.diametro && d!==Number(data.diametro))
-    || (data.voltaje && voltajes.length && !voltajes.includes(data.voltaje))
-    || (data.fase && fases.length===1 && !fases.includes(data.fase));
-  return [p.nombre,p.medida,'cód. '+p.codigo,diferencia?'requiere resolver un desajuste':null].filter(Boolean).join(' · ');
-}
+const explicacion={
+  captacion:'El colador detiene residuos grandes antes de que entren a la tubería. Si la pieza incluye válvula de pie, también ayuda a retener el agua en la succión.',
+  bomba:'Impulsa el agua desde su origen hasta donde la necesitas. Se elige según cuánta agua debe mover y a qué altura, además de la alimentación disponible.',
+  adaptador:'Conecta la salida de la bomba con la tubería cuando tienen medidas o tipos de unión distintos.',
+  retencion:'Deja pasar el agua en un solo sentido para evitar que regrese cuando la bomba se apaga.',
+  tubo:'Lleva el agua de la bomba al destino. Su diámetro y longitud influyen en la pérdida de presión.',
+  corte:'Permite cerrar el paso del agua para aislar una parte de la instalación cuando necesita servicio.',
+  cable:'Lleva electricidad al motor. Si queda bajo el agua, debe estar especificado para inmersión.',
+  control:'Gobierna el arranque o paro y, según el equipo elegido, ayuda a proteger el motor.',
+  nivel:'Detecta el nivel del agua en el tinaco y avisa al control cuándo pedir o detener el llenado.',
+  destino:'Guarda el agua para usarla después.'
+};
 function inspector(pl) {
   const root=$('#inspector'), id=activo, p=seleccion[id], pieza=reglas.piezas[id], lista=opciones(id,pl);
   const info=el('div',null), edit=el('div',null);
-  info.append(el('h2',pieza.nombre,{id:'component-title',tabindex:'-1'}),el('p',pieza.funcion),el('p',pieza.lugar,{class:'hint'}));
+  info.append(el('h2',pieza.nombre,{id:'component-title',tabindex:'-1'}),el('p',explicacion[id]),el('p',pieza.lugar,{class:'hint'}));
   if(modo==='formacion') {
     info.append(el('p','Revisión de montaje: paso '+(pl.ids.indexOf(id)+1)+' de '+pl.ids.length+' en este esquema. Sigue el manual para el orden de instalación real.'),el('p','Error común: '+pieza.error,{class:'conflicto'}));
-    const ejemplo=p || lista.find(foto);
+    const ejemplo=p || lista.map(x=>x.p).find(foto);
     const img=imagen(ejemplo);
     if(img) {
       const figure=el('figure',null,{class:'item'});
       figure.append(img,el('figcaption','Ejemplo de catálogo · '+ejemplo.nombre+' · código '+ejemplo.codigo));
       info.append(figure);
     } else info.append(el('p','Imagen de catálogo pendiente.',{class:'hint'}));
+  }
+  if(id==='bomba'){
+    const count=lista.filter(x=>!x.diferencias.length&&x.coincidencias.length).length;
+    info.append(el('p',count
+      ? count+' opciones coinciden con al menos un dato de tu instalación. Revisa qué coincide en cada tarjeta.'
+      : 'Mostramos opciones por tipo de sistema. Aún no hay coincidencias comprobables con los datos que ingresaste.',
+      {class:'hint'}));
+    info.append(el('p','Sugerencias preliminares. Todavía hay que verificar el caudal, la altura y la ficha del modelo.',{class:'hint'}));
   }
   const cards=el('div',null,{class:'choices',id:'product-list'});
   const choose=row=>{
@@ -102,15 +126,17 @@ function inspector(pl) {
   let limit=12;
   const draw=()=>{
     const query=normal(search.value.trim());
-    const matches=lista.filter(row=>normal(etiqueta(row,id)).includes(query));
-    cards.replaceChildren(...matches.slice(0,limit).map(row=>{
+    const matches=lista.filter(({p})=>normal([p.nombre,p.medida,p.codigo].join(' ')).includes(query));
+    cards.replaceChildren(...matches.slice(0,limit).map(({p:row,coincidencias,diferencias})=>{
       const selected=row.codigo===p?.codigo;
       const card=el('button',null,{class:'choice','aria-pressed':String(selected)});
       const img=imagen(row);
       if(img) card.append(img);
       card.append(el('strong',row.nombre),el('small',[row.medida,'Código '+row.codigo].filter(Boolean).join(' · ')),
         el('span',selected?'Seleccionado':'Elegir',{class:'choice-action'}));
-      if(etiqueta(row,id).endsWith('requiere resolver un desajuste')) card.append(el('small','Requiere revisar compatibilidad',{class:'conflicto'}));
+      if(coincidencias.length) card.append(el('small','Coincide en '+coincidencias.join(', ')));
+      if(diferencias.length) card.append(el('small','Por resolver: '+diferencias.join(', '),{class:'conflicto'}));
+      else if(id==='bomba'&&!coincidencias.length) card.append(el('small','Datos por confirmar'));
       card.addEventListener('click',()=>choose(row));
       return card;
     }));
@@ -207,7 +233,7 @@ function render() {
   $('#technical').hidden=training;
   $('#diagram-panel').open=training||$('#diagram-panel').open;
   $('#previous').disabled=system;
-  $('#next').textContent=system?'Elegir bomba':review?'Volver a editar':seleccion[activo]?'Continuar':'Dejar pendiente';
+  $('#next').textContent=system?'Ver sugerencias de bombas':review?'Volver a editar':seleccion[activo]?'Continuar':'Dejar pendiente';
   $('#progress-count').textContent=pl.ids.filter(id=>seleccion[id]).length+' de '+pl.ids.length+' piezas elegidas';
   $('#components').replaceChildren(...steps.map((id,i)=>{
     const label=id==='sistema'?'Sistema':id==='resumen'?'Resumen':reglas.piezas[id].nombre;
@@ -267,7 +293,7 @@ try {
     card.addEventListener('click',()=>{
       form.elements.sistema.value=id;
       form.elements.sistema.dispatchEvent(new Event('change',{bubbles:true}));
-      if(modo==='cliente') cambiar('bomba');
+      if(modo==='cliente') $('#question-title').scrollIntoView({block:'nearest'});
     });
     $('#systems').append(card);
   }
@@ -280,14 +306,17 @@ try {
   form.addEventListener('submit',e=>e.preventDefault());
   prepararCapacitacion();
   form.addEventListener('change',e=>{
-    const anterior=current();
+    const anterior=current(), previousSystem=data.sistema;
     data[e.target.name]=e.target.value;
-    if(e.target.name==='sistema') {
+    if(e.target.name==='sistema' && data.sistema!==previousSystem) {
       data.tipo='';
       form.elements.tipo.value='';
       if(['perforado','hincado'].includes(data.sistema)){
         data.origen=data.sistema;
         form.elements.origen.value=data.origen;
+      } else if(data.sistema==='vivienda' && ['perforado','hincado'].includes(data.origen)){
+        data.origen='';
+        form.elements.origen.value='';
       }
     }
     const siguiente=current();
@@ -306,7 +335,7 @@ try {
     activo=id==='formacion'?'bomba':'sistema';
     $('#training').hidden=id==='cliente';
     $('#questions').hidden=id==='formacion';
-    $('#datos').textContent=id==='cliente'?'Datos del sistema':'Capacitación';
+    $('#datos').textContent=id==='cliente'?'Cuéntanos sobre tu instalación':'Capacitación';
     for(const name of ['cliente','formacion']) $('#'+name).setAttribute('aria-pressed',String(name===modo));
     render();
   });

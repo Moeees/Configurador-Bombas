@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="es-MX">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Configurador de bombas | La Otra Ferreterías</title><link rel="stylesheet" href="estilos.css?v=flujo">
+<title>Configurador de bombas | La Otra Ferreterías</title><link rel="stylesheet" href="estilos.css?v=preguntas">
 </head>
 <body>
 <header class="top"><div class="bar">
@@ -9,15 +9,15 @@
   <nav aria-label="Modo del configurador"><button id="cliente" aria-pressed="true">Configurar</button><button id="formacion" aria-pressed="false">Capacitación</button></nav>
 </div></header>
 <main>
-  <div class="intro"><h1>Arma tu sistema de bombeo</h1><p>Elige tu sistema, agrega las piezas y pide una cotización.</p></div>
+  <div class="intro"><h1>Arma tu sistema de bombeo</h1><p>Cuéntanos cómo usarás el agua para ver qué bombas conviene revisar.</p></div>
   <p id="status" role="status" class="status">Cargando catálogo y reglas…</p>
   <div id="workspace" hidden>
     <div class="workspace">
       <aside class="panel progress"><h2>Tu armado</h2><nav id="components" aria-label="Pasos del armado"></nav><p id="progress-count" class="hint"></p></aside>
       <div class="stage">
-      <section class="panel inputs" aria-labelledby="datos"><h2 id="datos" tabindex="-1">Elige tu sistema</h2><form id="form">
+      <section class="panel inputs" aria-labelledby="datos"><h2 id="datos" tabindex="-1">Cuéntanos sobre tu instalación</h2><form id="form">
         <select id="sistema" name="sistema" hidden aria-label="Sistema"></select><div id="systems" class="choices"></div>
-        <details id="technical"><summary>Datos de la instalación <small>(si los conoces)</small></summary><div id="questions"></div></details>
+        <section id="technical" aria-labelledby="question-title"><h3 id="question-title">Datos de la instalación</h3><p class="hint">Responde lo que sepas. Puedes continuar con datos pendientes.</p><div id="questions"></div><details id="advanced"><summary>Caudal y otros datos técnicos</summary><div id="advanced-questions"></div></details></section>
       </form><div id="training" hidden></div></section>
       <section class="panel visual" aria-labelledby="component-title">
         <div id="inspector"></div>
@@ -38,5 +38,5 @@
   </div>
   <footer>La Otra Ferreterías · Configuraciones pendientes de revisión técnica.</footer>
 </main>
-<script type="module" src="app.mjs?v=flujo"></script>
+<script type="module" src="app.mjs?v=preguntas"></script>
 </body></html>
