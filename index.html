@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="es-MX">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Configurador de bombas | La Otra Ferreterías</title><link rel="stylesheet" href="estilos.css">
+<title>Configurador de bombas | La Otra Ferreterías</title><link rel="stylesheet" href="estilos.css?v=flujo">
 </head>
 <body>
 <header class="top"><div class="bar">
@@ -9,33 +9,34 @@
   <nav aria-label="Modo del configurador"><button id="cliente" aria-pressed="true">Configurar</button><button id="formacion" aria-pressed="false">Capacitación</button></nav>
 </div></header>
 <main>
-  <div class="intro"><p class="eyebrow">Sistemas de agua</p><h1>Configurador de bombas</h1><p>Explora tu sistema, revisa sus componentes y prepara una solicitud para la ferretería.</p></div>
+  <div class="intro"><h1>Arma tu sistema de bombeo</h1><p>Elige tu sistema, agrega las piezas y pide una cotización.</p></div>
   <p id="status" role="status" class="status">Cargando catálogo y reglas…</p>
   <div id="workspace" hidden>
     <div class="workspace">
-      <section class="panel inputs" aria-labelledby="datos"><h2 id="datos">Datos del sistema</h2><form id="form">
-        <label>Sistema <select id="sistema" name="sistema"></select></label>
-        <div id="questions"></div>
+      <aside class="panel progress"><h2>Tu armado</h2><nav id="components" aria-label="Pasos del armado"></nav><p id="progress-count" class="hint"></p></aside>
+      <div class="stage">
+      <section class="panel inputs" aria-labelledby="datos"><h2 id="datos" tabindex="-1">Elige tu sistema</h2><form id="form">
+        <select id="sistema" name="sistema" hidden aria-label="Sistema"></select><div id="systems" class="choices"></div>
+        <details id="technical"><summary>Datos de la instalación <small>(si los conoces)</small></summary><div id="questions"></div></details>
       </form><div id="training" hidden></div></section>
-      <section class="panel visual" aria-labelledby="armado">
-        <div class="visual-title"><div><h2 id="armado">Armado del sistema</h2><p>Selecciona un componente del diagrama.</p></div><span class="badge">Preliminar</span></div>
-        <div id="diagram"></div>
-        <div class="component-tabs" id="components" aria-label="Componentes"></div>
+      <section class="panel visual" aria-labelledby="component-title">
         <div id="inspector"></div>
+        <details id="diagram-panel"><summary>Ver diagrama del armado</summary><div id="diagram"></div></details>
       </section>
-    </div>
-    <section class="panel summary" aria-labelledby="resumen">
-      <h2 id="resumen">Resumen y materiales</h2><div id="metrics"></div>
+      <section class="panel summary" aria-labelledby="resumen">
+      <h2 id="resumen" tabindex="-1">Resumen y materiales</h2><div id="metrics"></div>
       <div id="materials"></div>
-      <details open><summary>Observaciones técnicas <span id="issueCount"></span></summary><ul id="issues"></ul></details>
+      <details><summary>Observaciones técnicas <span id="issueCount"></span></summary><ul id="issues"></ul></details>
       <div class="actions">
         <label>Sucursal <select id="sucursal"></select></label>
         <a id="whatsapp" class="cta" target="_blank" rel="noopener">Solicitar por WhatsApp</a>
         <button id="pdf" class="secondary">Guardar resumen en PDF</button>
       </div>
     </section>
+    <div class="step-actions"><button id="previous" class="secondary">Atrás</button><button id="next" class="cta">Continuar</button></div>
+    </div></div>
   </div>
   <footer>La Otra Ferreterías · Configuraciones pendientes de revisión técnica.</footer>
 </main>
-<script type="module" src="app.mjs"></script>
+<script type="module" src="app.mjs?v=flujo"></script>
 </body></html>

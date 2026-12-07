@@ -26,7 +26,7 @@ const fields=[
   ['presion','Presión requerida en el destino (m de agua)',null,'Para tinaco abierto el configurador toma 0 m.']
 ];
 const data={sistema:'bala'};
-let reglas, catalogo=[], activo='bomba', modo='cliente', seleccion = {}, cantidades={};
+let reglas, catalogo=[], activo='sistema', modo='cliente', seleccion = {}, cantidades={};
 const form=$('#form');
 for (const [id,label,opts,hint] of fields) {
   const field=el('label',label,{id:'fila-'+id});
@@ -48,12 +48,13 @@ function imagen(p,attrs={}) {
   img.addEventListener('error',()=>img.hidden=true,{once:true});
   return img;
 }
-function cambiar(id,svg=false) {
+function cambiar(id) {
   activo=id;
   render();
-  if(svg) $('#diagram [aria-pressed="true"]')?.focus();
-  else $('#components [aria-pressed="true"]')?.focus();
+  const heading = id==='sistema' ? '#datos' : id==='resumen' ? '#resumen' : '#component-title';
+  $(heading)?.focus();
 }
+const pasos = pl => ['sistema','bomba',...pl.ids.filter(id=>id!=='bomba'),'resumen'];
 function current(){return plan(reglas,data);}
 function opciones(id,pl) {
   return candidatos(catalogo,reglas,id,pl.bomba).sort((p,q)=>relevancia(p,id)-relevancia(q,id));
@@ -77,7 +78,7 @@ function etiqueta(p,id) {
 function inspector(pl) {
   const root=$('#inspector'), id=activo, p=seleccion[id], pieza=reglas.piezas[id], lista=opciones(id,pl);
   const info=el('div',null), edit=el('div',null);
-  info.append(el('h3',pieza.nombre),el('p',pieza.funcion),el('p',pieza.lugar,{class:'hint'}));
+  info.append(el('h2',pieza.nombre,{id:'component-title',tabindex:'-1'}),el('p',pieza.funcion),el('p',pieza.lugar,{class:'hint'}));
   if(modo==='formacion') {
     info.append(el('p','Revisión de montaje: paso '+(pl.ids.indexOf(id)+1)+' de '+pl.ids.length+' en este esquema. Sigue el manual para el orden de instalación real.'),el('p','Error común: '+pieza.error,{class:'conflicto'}));
     const ejemplo=p || lista.find(foto);
@@ -88,20 +89,41 @@ function inspector(pl) {
       info.append(figure);
     } else info.append(el('p','Imagen de catálogo pendiente.',{class:'hint'}));
   }
-  const label=el('label','Producto del catálogo');
-  const select=el('select',null,{id:'producto'});
-  select.append(new Option(lista.length?'Seleccionar o cambiar producto':'Sin candidatos en el catálogo',''));
-  for(const row of lista) select.append(new Option(etiqueta(row,id),row.codigo));
-  select.value=p?.codigo||'';
-  select.disabled=!lista.length;
-  select.addEventListener('change',()=>{
-    seleccion[id]=lista.find(row=>row.codigo===select.value);
-    cantidades[id]=seleccion[id]?.unidad?.match(/^(?:PZ|PZA|PIEZA|JGO|JUEGO)$/i)?1:'';
-    render();
-    $('#producto')?.focus();
-  });
-  label.append(select);
-  edit.append(label,el('p',lista.length?'Alternativas de la misma familia, ordenadas por datos coincidentes. Confirma las observaciones antes de elegir.':'La pieza sigue en el resumen para revisión.',{class:'hint'}));
+  const cards=el('div',null,{class:'choices',id:'product-list'});
+  const choose=row=>{
+    seleccion[id]=row;
+    cantidades[id]=row?.unidad?.match(/^(?:PZ|PZA|PIEZA|JGO|JUEGO)$/i)?1:'';
+    if(row && modo==='cliente') cambiar(pasos(pl)[pasos(pl).indexOf(id)+1]);
+    else cambiar(id);
+  };
+  const search=el('input',null,{type:'search',placeholder:'Buscar por nombre, medida o código','aria-label':'Buscar productos'});
+  const filter=el('label','Busca en el catálogo');
+  filter.append(search);
+  let limit=12;
+  const draw=()=>{
+    const query=normal(search.value.trim());
+    const matches=lista.filter(row=>normal(etiqueta(row,id)).includes(query));
+    cards.replaceChildren(...matches.slice(0,limit).map(row=>{
+      const selected=row.codigo===p?.codigo;
+      const card=el('button',null,{class:'choice','aria-pressed':String(selected)});
+      const img=imagen(row);
+      if(img) card.append(img);
+      card.append(el('strong',row.nombre),el('small',[row.medida,'Código '+row.codigo].filter(Boolean).join(' · ')),
+        el('span',selected?'Seleccionado':'Elegir',{class:'choice-action'}));
+      if(etiqueta(row,id).endsWith('requiere resolver un desajuste')) card.append(el('small','Requiere revisar compatibilidad',{class:'conflicto'}));
+      card.addEventListener('click',()=>choose(row));
+      return card;
+    }));
+    more.hidden=matches.length<=limit;
+    empty.hidden=matches.length>0;
+  };
+  const more=el('button','Ver más productos',{class:'secondary'});
+  const empty=el('p',lista.length?'No hay coincidencias.':'Esta pieza queda pendiente si no aparece en el catálogo.',{class:'hint'});
+  more.addEventListener('click',()=>{limit+=12;draw();cards.children[Math.max(0,limit-12)]?.focus();});
+  search.addEventListener('input',()=>{limit=12;draw();});
+  if(lista.length) edit.append(filter);
+  edit.append(cards,empty,more);
+  draw();
   if(p) {
     const item=el('div',null,{class:'item'});
     const img=imagen(p);
@@ -121,7 +143,9 @@ function inspector(pl) {
       resumen(pl);
     });
     qty.append(input);
-    edit.append(item,qty);
+    const remove=el('button','Quitar selección',{class:'secondary'});
+    remove.addEventListener('click',()=>choose(undefined));
+    info.append(item,qty,remove);
   }
   root.replaceChildren(el('div',null,{class:'inspector'}));
   root.firstChild.append(info,edit);
@@ -170,19 +194,36 @@ function resumen(pl) {
 }
 function render() {
   const pl=current();
-  if(!pl.ids.includes(activo)) activo='bomba';
+  const steps=pasos(pl);
+  if(!steps.includes(activo)) activo='bomba';
+  const training=modo==='formacion';
+  const system=activo==='sistema', review=activo==='resumen';
   $('#fila-profundidad').hidden=!pl.config.pozo;
   $('#fila-presion').hidden=data.uso==='tinaco';
-  const buttons=$('#components');
-  buttons.replaceChildren(...pl.ids.map(id=>{
-    const b=el('button',reglas.piezas[id].nombre,{'aria-pressed':String(id===activo)});
+  $('.inputs').hidden=!system&&!training;
+  $('.visual').hidden=system||review;
+  $('.summary').hidden=!review;
+  $('.step-actions').hidden=training;
+  $('#technical').hidden=training;
+  $('#diagram-panel').open=training||$('#diagram-panel').open;
+  $('#previous').disabled=system;
+  $('#next').textContent=system?'Elegir bomba':review?'Volver a editar':seleccion[activo]?'Continuar':'Dejar pendiente';
+  $('#progress-count').textContent=pl.ids.filter(id=>seleccion[id]).length+' de '+pl.ids.length+' piezas elegidas';
+  $('#components').replaceChildren(...steps.map((id,i)=>{
+    const label=id==='sistema'?'Sistema':id==='resumen'?'Resumen':reglas.piezas[id].nombre;
+    const b=el('button',null,{type:'button',...(id===activo?{'aria-current':'step'}:{})});
+    b.append(el('span',seleccion[id]?'✓':String(i+1),{class:'step-number','aria-hidden':'true'}),el('span',label));
     b.addEventListener('click',()=>cambiar(id));
     return b;
   }));
-  dibujar($('#diagram'),pl,seleccion,activo,cambiar);
-  inspector(pl);
+  for (const card of $('#systems').children) card.setAttribute('aria-pressed',String(card.dataset.system===data.sistema));
+  if(!system&&!review){
+    dibujar($('#diagram'),pl,seleccion,activo,cambiar);
+    inspector(pl);
+  }
   resumen(pl);
 }
+
 function prepararCapacitacion() {
   const root=$('#training'), quiz=el('form',null);
   root.append(el('h3','Práctica de montaje'),el('p','Elige un sistema y consulta las piezas del diagrama en orden. Revisa las condiciones de conexión antes de sustituir un componente.'));
@@ -213,11 +254,30 @@ try {
   reglas=await response.json();
   try {
     catalogo=await cargarCatalogo();
-    $('#status').textContent='Catálogo conectado · Propuesta preliminar pendiente de revisión técnica.';
+    $('#status').textContent='';
+    $('#status').hidden=true;
   } catch {
     $('#status').textContent='Catálogo no disponible. Puedes explorar el esquema y la capacitación. Recarga para recuperar los productos.';
   }
   for(const [id,p] of Object.entries(reglas.sistemas)) $('#sistema').append(new Option(p.nombre,id));
+  for(const [id,p] of Object.entries(reglas.sistemas)){
+    const card=el('button',null,{class:'choice system-choice',type:'button','data-system':id});
+    const lines={bala:'Para explorar un conjunto sumergible.',hincado:'Para un pozo de diámetro reducido.',perforado:'Para un pozo con bomba sumergible o de superficie.',vivienda:'Para llenar un depósito o abastecer una vivienda.'};
+    card.append(el('strong',p.nombre),el('small',lines[id]),el('span','Seleccionar',{class:'choice-action'}));
+    card.addEventListener('click',()=>{
+      form.elements.sistema.value=id;
+      form.elements.sistema.dispatchEvent(new Event('change',{bubbles:true}));
+      if(modo==='cliente') cambiar('bomba');
+    });
+    $('#systems').append(card);
+  }
+  const move=delta=>{
+    const steps=pasos(current());
+    cambiar(steps[steps.indexOf(activo)+delta]||'sistema');
+  };
+  $('#previous').addEventListener('click',()=>move(-1));
+  $('#next').addEventListener('click',()=>move(1));
+  form.addEventListener('submit',e=>e.preventDefault());
   prepararCapacitacion();
   form.addEventListener('change',e=>{
     const anterior=current();
@@ -243,6 +303,7 @@ try {
   });
   for(const id of ['cliente','formacion']) $('#'+id).addEventListener('click',()=>{
     modo=id;
+    activo=id==='formacion'?'bomba':'sistema';
     $('#training').hidden=id==='cliente';
     $('#questions').hidden=id==='formacion';
     $('#datos').textContent=id==='cliente'?'Datos del sistema':'Capacitación';
@@ -251,6 +312,9 @@ try {
   });
   $('#sucursal').addEventListener('change',()=>resumen(current()));
   $('#pdf').addEventListener('click',()=>{
+    const pl=current();
+    dibujar($('#diagram'),pl,seleccion,activo,cambiar);
+    $('#diagram-panel').open=true;
     const details=$('.summary details');
     details.open=true;
     window.print();

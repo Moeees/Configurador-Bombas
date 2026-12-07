@@ -74,3 +74,44 @@ figure{margin:0}
   .materials{grid-template-columns:repeat(3,1fr)}
   .materials li{break-inside:avoid}
 }
+
+/* Guided builder */
+.workspace{grid-template-columns:minmax(205px,.75fr) minmax(0,2.5fr);gap:20px}
+.stage{min-width:0}
+.stage>.panel+.panel{margin-top:12px}
+.progress{position:sticky;top:18px}
+.progress nav{display:grid;gap:4px}
+.progress button{display:flex;align-items:center;gap:9px;text-align:left;border:0;background:#f3f7fb;color:#163a59;width:100%;padding:7px 9px}
+.progress button[aria-current=step]{background:#003464;color:white}
+.step-number{display:grid;place-items:center;border-radius:50%;width:24px;height:24px;flex:none;background:#dae8f4;color:#003464;font-size:.8rem;font-weight:800}
+#progress-count{margin:10px 0 0}
+.choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(185px,100%),1fr));gap:10px;margin:10px 0}
+.choice{display:flex;flex-direction:column;align-items:flex-start;gap:8px;background:#fff;color:#163a59;text-align:left;border:1px solid #b6cadd;border-radius:12px;padding:13px;overflow-wrap:anywhere}
+.choice:hover,.choice[aria-pressed=true]{border-color:#005184;background:#eef6fc}
+.choice img{width:100%;height:108px;object-fit:contain;background:#fff;border-radius:6px}
+.choice small{color:#46617a}
+.choice-action{margin-top:auto;color:#003464;font-weight:750;text-decoration:underline;text-underline-offset:4px}
+.system-choice{min-height:122px}
+#technical,#diagram-panel{margin-top:14px}
+.step-actions{display:flex;justify-content:space-between;gap:10px;margin-top:12px}
+.step-actions button{border:0;font-weight:750}
+.step-actions button:disabled{visibility:hidden}
+.inspector{display:block;border:0;padding:0}
+.inspector>div+div{margin-top:12px}
+.inspector .item{margin:8px 0}
+.inspector #cantidad{max-width:150px}
+.inspector .secondary{margin-top:7px}
+@media(max-width:770px){
+  .workspace{grid-template-columns:minmax(0,1fr);gap:11px}
+  .progress{position:static}
+  .progress nav{display:flex;overflow-x:auto;padding:4px;gap:6px}
+  .progress nav button{width:auto;flex:none}
+}
+@media print{
+  .progress,.step-actions{display:none!important}
+  .workspace{display:block}
+}
+@media print{
+  .visual[hidden]{display:block!important;margin-bottom:10px}
+  #diagram-panel>summary{display:none}
+}
