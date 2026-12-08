@@ -19,6 +19,9 @@ const fields=[
   ['distancia','Recorrido horizontal (m)'],
   ['uso','Uso principal',[['tinaco','Llenar tinaco abierto'],['vivienda','Abastecer vivienda a presión'],['riego','Riego'],['trasvase','Trasvase']]],
   ['diametro','Diámetro nominal',[['0.75','¾″'],['1','1″'],['1.25','1¼″'],['1.5','1½″'],['2','2″'],['3','3″'],['4','4″']]],
+  ['alimentacion','¿Cómo alimentarás la bomba?',[['red','Red eléctrica'],['propio','Ya tengo generador'],['cotizar','Quiero cotizar un generador']]],
+  ['empalme','¿Quieres que preparemos el cable de la bomba?',[['si','Sí, cotizar servicio de empalme'],['no','Sin servicio de empalme']],'Decidir después'],
+  ['metrosCable','Longitud de cable solicitada (m)',null,'Puedes dejarla pendiente para que la revise la sucursal.'],
   ['voltaje','Alimentación disponible',['110','115','120','127','220','230','240','440','460'].map(v=>[v,v+' V'])],
   ['fase','Fases',[['1','Monofásica'],['3','Trifásica']]],
   ['caudal','Caudal requerido (L/min)'],
@@ -176,7 +179,23 @@ function inspector(pl) {
   root.replaceChildren(el('div',null,{class:'inspector'}));
   root.firstChild.append(info,edit);
 }
+const ejemploEmpalme=[
+  ['Bomba y conexiones de agua',[['8572','Bomba sumergible'],['1585','Conector de bronce'],['1475','Cinta de teflón'],['1005','Abrazadera'],['1590','Conector galvanizado'],['2877','Tee'],['2263','Niple'],['3486','Válvula de esfera'],['2616','Poliducto'],['1080','Cuerda de nylon']]],
+  ['Materiales usados en el empalme',[['5449','Kit de empalme'],['4274','Cinta vulcanizada'],['7306','Cinta aislante'],['1695','Cable de uso rudo 2 × 10']]],
+  ['Alimentación y protección del ejemplo',[['1404','Centro de carga'],['7487','Pastilla térmica'],['1483','Clavija'],['3852','Generador que el cliente solicitó']]]
+];
+function extraCotizacion(pl) {
+  const empalme=pl.bomba==='bala'&&data.empalme==='si';
+  const metros=Number(data.metrosCable)>0&&Number.isFinite(Number(data.metrosCable))?data.metrosCable:null;
+  const extras=[];
+  if(empalme) extras.push('Servicio de empalme solicitado para dejar preparado el cable de la bomba (mano de obra y materiales por confirmar). Longitud de cable: '+(metros?metros+' m':'por confirmar')+'.');
+  const alimentacion={red:'Alimentación por red eléctrica.',propio:'El cliente ya tiene generador. Equipo por revisar.',cotizar:'Cotizar generador como partida opcional. Modelo por confirmar según la bomba.'};
+  if(alimentacion[data.alimentacion]) extras.push(alimentacion[data.alimentacion]);
+  return {extras,solicitud:empalme||data.alimentacion==='cotizar'};
+}
 function resumen(pl) {
+  const {extras,solicitud}=extraCotizacion(pl);
+  $('#extras').replaceChildren(...extras.map(texto=>el('p',texto)));
   const {avisos,h}=validar(reglas,data,pl,seleccion);
   for(const id of pl.ids) if(seleccion[id]&&!cantidades[id]) avisos.push({nivel:'pendiente',texto:'Falta cantidad de '+reglas.piezas[id].nombre.toLowerCase()+'.'});
   const m=$('#metrics');
@@ -209,9 +228,9 @@ function resumen(pl) {
   $('#issueCount').textContent='('+ordered.length+')';
   $('#issues').replaceChildren(...ordered.map(a=>el('li',a.texto,{class:a.nivel})));
   const dest=$('#sucursal'), whatsapp=$('#whatsapp');
-  if(items.length){
+  if(items.length||solicitud){
     const textos=ordered.map(x=>x.texto);
-    whatsapp.href=enlace(dest.value,mensaje(dest.selectedOptions[0].textContent,pl.config.nombre,summary.slice(1).join(' · '),items,textos));
+    whatsapp.href=enlace(dest.value,mensaje(dest.selectedOptions[0].textContent,pl.config.nombre,[...summary.slice(1),...extras].join(' · '),items,textos));
     whatsapp.removeAttribute('aria-disabled');
   } else {
     whatsapp.removeAttribute('href');
@@ -224,6 +243,8 @@ function render() {
   if(!steps.includes(activo)) activo='bomba';
   const training=modo==='formacion';
   const system=activo==='sistema', review=activo==='resumen';
+  $('#fila-empalme').hidden=pl.bomba!=='bala';
+  $('#fila-metrosCable').hidden=pl.bomba!=='bala'||data.empalme!=='si';
   $('#fila-profundidad').hidden=!pl.config.pozo;
   $('#fila-presion').hidden=data.uso==='tinaco';
   $('.inputs').hidden=!system&&!training;
@@ -304,6 +325,11 @@ try {
   $('#previous').addEventListener('click',()=>move(-1));
   $('#next').addEventListener('click',()=>move(1));
   form.addEventListener('submit',e=>e.preventDefault());
+  for(const [titulo,partes] of ejemploEmpalme){
+    const lista=el('ul',null);
+    for(const [codigo,nombre] of partes) lista.append(el('li',codigo+' · '+nombre));
+    $('#ejemplo-empalme').append(el('h3',titulo),lista);
+  }
   prepararCapacitacion();
   form.addEventListener('change',e=>{
     const anterior=current(), previousSystem=data.sistema;
