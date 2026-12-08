@@ -22,6 +22,9 @@ const fields=[
   ['alimentacion','¿Cómo alimentarás la bomba?',[['red','Red eléctrica'],['propio','Ya tengo generador'],['cotizar','Quiero cotizar un generador']]],
   ['empalme','¿Quieres que preparemos el cable de la bomba?',[['si','Sí, cotizar servicio de empalme'],['no','Sin servicio de empalme']],'Decidir después'],
   ['metrosCable','Longitud de cable solicitada (m)',null,'Puedes dejarla pendiente para que la revise la sucursal.'],
+  ['thw','Cable THW Argos para cotizar',[],'Sin cable THW Argos'],
+  ['unidadThw','Presentación del cable THW',[['METRO','Por metro'],['ROLLO','Por rollo']],'Selecciona una presentación'],
+  ['cantidadThw','Cantidad de cable THW',null,'Escribe metros o rollos según la presentación elegida.'],
   ['voltaje','Alimentación disponible',['110','115','120','127','220','230','240','440','460'].map(v=>[v,v+' V'])],
   ['fase','Fases',[['1','Monofásica'],['3','Trifásica']]],
   ['caudal','Caudal requerido (L/min)'],
@@ -184,6 +187,19 @@ const ejemploEmpalme=[
   ['Materiales usados en el empalme',[['5449','Kit de empalme'],['4274','Cinta vulcanizada'],['7306','Cinta aislante'],['1695','Cable de uso rudo 2 × 10']]],
   ['Alimentación y protección del ejemplo',[['1404','Centro de carga'],['7487','Pastilla térmica'],['1483','Clavija'],['3852','Generador que el cliente solicitó']]]
 ];
+const calibresThw = new Map();
+function cargarThw() {
+  for(const p of catalogo) {
+    if(!/^cable\b/i.test(p.nombre)||!/\bargos\b/i.test(p.nombre)||!/\bthw\b/i.test(p.nombre)||/\biusa\b/i.test(p.nombre)) continue;
+    const calibre=p.medida?.match(/#(\d+)/)?.[1];
+    if(!calibre||!['METRO','ROLLO'].includes(p.unidad)) continue;
+    if(!calibresThw.has(calibre)) calibresThw.set(calibre,{});
+    calibresThw.get(calibre)[p.unidad]=p;
+  }
+  for(const calibre of [...calibresThw.keys()].sort((a,b)=>Number(a)-Number(b))) {
+    form.elements.thw.append(new Option('THW Argos #'+calibre,calibre));
+  }
+}
 function extraCotizacion(pl) {
   const empalme=pl.bomba==='bala'&&data.empalme==='si';
   const metros=Number(data.metrosCable)>0&&Number.isFinite(Number(data.metrosCable))?data.metrosCable:null;
@@ -195,6 +211,15 @@ function extraCotizacion(pl) {
 }
 function resumen(pl) {
   const {extras,solicitud}=extraCotizacion(pl);
+  const variantes=calibresThw.get(data.thw);
+  const cable=variantes?.[data.unidadThw];
+  const cantidad=Number(data.cantidadThw);
+  const cantidadValida=Number.isFinite(cantidad)&&cantidad>0&&(data.unidadThw!=='ROLLO'||Number.isInteger(cantidad));
+  if(variantes) {
+    extras.push('Cable THW Argos #'+data.thw+' · '+(data.unidadThw||'presentación por confirmar')+
+      ' · Cantidad: '+(cantidadValida?cantidad:'por confirmar')+
+      (cable?' · Código '+cable.codigo: ' · Código de presentación por confirmar en sucursal')+'.');
+  }
   $('#extras').replaceChildren(...extras.map(texto=>el('p',texto)));
   const {avisos,h}=validar(reglas,data,pl,seleccion);
   for(const id of pl.ids) if(seleccion[id]&&!cantidades[id]) avisos.push({nivel:'pendiente',texto:'Falta cantidad de '+reglas.piezas[id].nombre.toLowerCase()+'.'});
@@ -228,7 +253,7 @@ function resumen(pl) {
   $('#issueCount').textContent='('+ordered.length+')';
   $('#issues').replaceChildren(...ordered.map(a=>el('li',a.texto,{class:a.nivel})));
   const dest=$('#sucursal'), whatsapp=$('#whatsapp');
-  if(items.length||solicitud){
+  if(items.length||solicitud||variantes){
     const textos=ordered.map(x=>x.texto);
     whatsapp.href=enlace(dest.value,mensaje(dest.selectedOptions[0].textContent,pl.config.nombre,[...summary.slice(1),...extras].join(' · '),items,textos));
     whatsapp.removeAttribute('aria-disabled');
@@ -243,6 +268,9 @@ function render() {
   if(!steps.includes(activo)) activo='bomba';
   const training=modo==='formacion';
   const system=activo==='sistema', review=activo==='resumen';
+  $('#fila-unidadThw').hidden=!data.thw;
+  $('#fila-cantidadThw').hidden=!data.thw||!data.unidadThw;
+  form.elements.cantidadThw.step=data.unidadThw==='ROLLO'?'1':'any';
   $('#fila-empalme').hidden=pl.bomba!=='bala';
   $('#fila-metrosCable').hidden=pl.bomba!=='bala'||data.empalme!=='si';
   $('#fila-profundidad').hidden=!pl.config.pozo;
@@ -301,6 +329,7 @@ try {
   reglas=await response.json();
   try {
     catalogo=await cargarCatalogo();
+    cargarThw();
     $('#status').textContent='';
     $('#status').hidden=true;
   } catch {
@@ -333,7 +362,12 @@ try {
   prepararCapacitacion();
   form.addEventListener('change',e=>{
     const anterior=current(), previousSystem=data.sistema;
-    data[e.target.name]=e.target.value;
+    const campo=e.target.name;
+    data[campo]=e.target.value;
+    if(campo==='thw'||campo==='unidadThw'){
+      data.cantidadThw='';
+      form.elements.cantidadThw.value='';
+    }
     if(e.target.name==='sistema' && data.sistema!==previousSystem) {
       data.tipo='';
       form.elements.tipo.value='';
