@@ -4,7 +4,7 @@ Herramienta independiente de La Otra Ferreterías. Muestra un armado preliminar 
 
 ## Ejecutar
 
-Desde la raíz, ejecuta `python3 -m http.server 8000`. Abre http://localhost:8000. Requiere conexión a Internet para consultar el catálogo público y sus fotos. En GitHub Pages se sirve desde `main`, carpeta raíz.
+Desde la raíz, ejecuta `python3 -m http.server 8000`. Abre http://localhost:8000. Requiere conexión a Internet para consultar el catálogo público y sus fotos. En GitHub Pages se sirve desde `main`, carpeta raíz. https://moeees.github.io/Configurador-Bombas/
 
 ## Flujo
 
